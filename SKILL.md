@@ -41,22 +41,24 @@ Control everything through the text prompt:
 
 ## Usage
 
-Run this inline Python script to generate music. Replace `$ARGUMENTS` with the user's prompt:
+Run this inline Python script to generate music. The prompt is passed via the
+`PROMPT` env var and the Python body is a single-quoted heredoc — so the user's
+text can't break out of the Python string or inject code.
 
 ```bash
-python -c "
+PROMPT='$ARGUMENTS' python3 - <<'PYEOF'
 import os, time
 from google import genai
 from google.genai import types
 
-api_key = os.environ.get('GEMINI_API_KEY')
-if not api_key:
+key = os.environ.get('GEMINI_API_KEY')
+if not key:
     print('ERROR: Set GEMINI_API_KEY environment variable first')
     print('Get a free key at: https://aistudio.google.com/apikey')
     exit(1)
 
-client = genai.Client(api_key=api_key)
-prompt = '$ARGUMENTS'
+client = genai.Client(api_key=key)
+prompt = os.environ.get('PROMPT', '')
 out_dir = os.path.join(os.path.expanduser('~'), '.claude-music-gen')
 os.makedirs(out_dir, exist_ok=True)
 
@@ -75,7 +77,7 @@ for part in response.candidates[0].content.parts:
         with open(out, 'wb') as f:
             f.write(part.inline_data.data)
         print(f'MUSIC: {out} ({len(part.inline_data.data) / 1024:.0f} KB)')
-"
+PYEOF
 ```
 
 ## Full-Length Songs
@@ -83,18 +85,18 @@ for part in response.candidates[0].content.parts:
 For full 2-3 minute songs with verses/choruses, change the model to `lyria-3-pro-preview`:
 
 ```bash
-python -c "
+PROMPT='$ARGUMENTS' python3 - <<'PYEOF'
 import os, time
 from google import genai
 from google.genai import types
 
-api_key = os.environ.get('GEMINI_API_KEY')
-if not api_key:
+key = os.environ.get('GEMINI_API_KEY')
+if not key:
     print('ERROR: Set GEMINI_API_KEY environment variable first')
     exit(1)
 
-client = genai.Client(api_key=api_key)
-prompt = '$ARGUMENTS'
+client = genai.Client(api_key=key)
+prompt = os.environ.get('PROMPT', '')
 out_dir = os.path.join(os.path.expanduser('~'), '.claude-music-gen')
 os.makedirs(out_dir, exist_ok=True)
 
@@ -113,8 +115,13 @@ for part in response.candidates[0].content.parts:
         with open(out, 'wb') as f:
             f.write(part.inline_data.data)
         print(f'SONG: {out} ({len(part.inline_data.data) / 1024:.0f} KB)')
-"
+PYEOF
 ```
+
+> **Note:** If your prompt contains a single quote (`'`), quote-escape it or
+> use the Write tool to drop the prompt into a temp file first, then read
+> that file in Python. The single-quoted heredoc protects the Python body
+> but can't protect the outer `PROMPT='...'` assignment.
 
 ## Rate Limits
 - Free tier has rate limits (be reasonable — add 30s between calls if generating multiple)
